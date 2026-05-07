@@ -42,7 +42,7 @@ export default function DashboardLayout({
 
       {/* ── Sidebar ──────────────────────────── */}
       <aside
-        className={`fixed lg:sticky lg:top-0 inset-y-0 left-0 z-50 w-[260px] h-screen bg-bg-sidebar flex flex-col transition-transform duration-200 ease-out ${
+        className={`fixed lg:sticky lg:top-0 inset-y-0 left-0 z-50 w-[260px] h-dvh bg-bg-sidebar flex flex-col transition-transform duration-200 ease-out ${
           isMobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
