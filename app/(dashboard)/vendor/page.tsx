@@ -26,6 +26,7 @@ import {
   Loader2,
   Store,
   StickyNote,
+  ImagePlus,
 } from "lucide-react";
 import { useMobileHeader } from "../layout";
 
@@ -39,6 +40,7 @@ interface Vendor {
   location: string;
   tags: string[];
   notes: string;
+  avatarUrl: string;
 }
 
 /* ─── Component ──────────────────────────── */
@@ -64,12 +66,18 @@ export default function VendorPage() {
     location: "",
     tags: [],
     notes: "",
+    avatarUrl: "",
   };
   const [formData, setFormData] = useState(blankForm);
 
   const [tagInput, setTagInput] = useState("");
   const [showTagSuggestions, setShowTagSuggestions] = useState(false);
   const tagInputRef = useRef<HTMLInputElement>(null);
+
+  /* Avatar upload state */
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [isProcessingAvatar, setIsProcessingAvatar] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   /* ─── Data fetching ────────────────────── */
   const fetchVendors = async () => {
@@ -157,13 +165,16 @@ export default function VendorPage() {
         location: vendor.location || "",
         tags: vendor.tags || [],
         notes: vendor.notes || "",
+        avatarUrl: vendor.avatarUrl || "",
       });
       setIsEditing(true);
       setCurrentVendorId(vendor.id);
+      setAvatarPreview(vendor.avatarUrl || null);
     } else {
       setFormData(blankForm);
       setIsEditing(false);
       setCurrentVendorId(null);
+      setAvatarPreview(null);
     }
     setTagInput("");
     setShowTagSuggestions(false);
@@ -172,26 +183,112 @@ export default function VendorPage() {
 
   const closeDrawer = () => setIsDrawerOpen(false);
 
+  /* ─── Avatar helpers ────────────────────── */
+  const compressImageBase64 = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          let width = img.width;
+          let height = img.height;
+          const MAX_SIZE = 300; // Tăng lên 300 để ảnh sắc nét hơn khi hiển thị to
+
+          if (width > height) {
+            if (width > MAX_SIZE) {
+              height *= MAX_SIZE / width;
+              width = MAX_SIZE;
+            }
+          } else {
+            if (height > MAX_SIZE) {
+              width *= MAX_SIZE / height;
+              height = MAX_SIZE;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx?.drawImage(img, 0, 0, width, height);
+
+          // Get compressed Base64 string directly
+          const dataUrl = canvas.toDataURL("image/webp", 0.8);
+          resolve(dataUrl);
+        };
+        img.onerror = () => reject(new Error("Lỗi khi đọc file ảnh"));
+        img.src = e.target?.result as string;
+      };
+      reader.onerror = () => reject(new Error("Lỗi khi đọc file"));
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleAvatarFile = async (file: File) => {
+    if (!file.type.startsWith("image/")) return;
+    setIsProcessingAvatar(true);
+    try {
+      const base64Str = await compressImageBase64(file);
+      setAvatarPreview(base64Str);
+      // We will save this base64 string directly to Firestore
+    } catch (err) {
+      console.error(err);
+      alert("Không thể xử lý ảnh này.");
+    } finally {
+      setIsProcessingAvatar(false);
+    }
+  };
+
+  const removeAvatar = () => {
+    setAvatarPreview(null);
+    setFormData((p) => ({ ...p, avatarUrl: "" }));
+  };
+
+  /* Listen for paste events globally when drawer is open */
+  useEffect(() => {
+    if (!isDrawerOpen) return;
+    const handlePaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith("image/")) {
+          e.preventDefault();
+          const file = item.getAsFile();
+          if (file) handleAvatarFile(file);
+          return;
+        }
+      }
+    };
+    document.addEventListener("paste", handlePaste);
+    return () => document.removeEventListener("paste", handlePaste);
+  }, [isDrawerOpen]);
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
     try {
+      // Use the preview base64 string as the avatarUrl if a new one was selected
+      const avatarUrl = avatarPreview || "";
+
+      const saveData = { ...formData, avatarUrl };
+
       if (isEditing && currentVendorId) {
         await updateDoc(doc(db, "vendors", currentVendorId), {
-          ...formData,
+          ...saveData,
           updatedAt: serverTimestamp(),
         });
       } else {
         await addDoc(collection(db, "vendors"), {
-          ...formData,
+          ...saveData,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
       }
       await fetchVendors();
       closeDrawer();
-    } catch (err) {
+    } catch (err: any) {
       console.error("Error saving vendor:", err);
+      alert(`Lỗi khi lưu: ${err.message || err}`);
     } finally {
       setIsSaving(false);
     }
@@ -306,7 +403,24 @@ export default function VendorPage() {
             </div>
           ) : (
             filtered.map((v) => (
-              <div key={v.id} className="p-4 relative">
+              <div key={v.id} className="p-4 relative flex items-center gap-4">
+                {/* Avatar */}
+                <div className="shrink-0">
+                  {v.avatarUrl ? (
+                    <img
+                      src={v.avatarUrl}
+                      alt={v.fbPageName}
+                      className="w-[80px] h-[80px] sm:w-[100px] sm:h-[100px] rounded-full object-cover border border-border-primary"
+                    />
+                  ) : (
+                    <div className="w-[80px] h-[80px] sm:w-[100px] sm:h-[100px] rounded-full bg-bg-tertiary border border-border-primary flex items-center justify-center text-text-muted text-2xl font-semibold">
+                      {v.fbPageName?.charAt(0)?.toUpperCase() || "?"}
+                    </div>
+                  )}
+                </div>
+
+                {/* Content */}
+                <div className="flex-1 min-w-0">
                 {/* Actions */}
                 <div className="absolute top-3 right-3 flex gap-1">
                   <button
@@ -323,7 +437,6 @@ export default function VendorPage() {
                   </button>
                 </div>
 
-                {/* Content */}
                 <p className="text-sm font-medium text-text-primary pr-16">
                   {v.fbPageName}
                 </p>
@@ -377,6 +490,7 @@ export default function VendorPage() {
                     ))}
                   </div>
                 )}
+                </div>
               </div>
             ))
           )}
@@ -387,6 +501,7 @@ export default function VendorPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-border-primary text-[12px] font-medium text-text-muted uppercase tracking-wider">
+                <th className="text-left px-4 py-2.5 w-12"></th>
                 <th className="text-left px-4 py-2.5">Tên Fanpage</th>
                 <th className="text-left px-4 py-2.5">Liên hệ</th>
                 <th className="text-left px-4 py-2.5">Khu vực</th>
@@ -397,14 +512,14 @@ export default function VendorPage() {
             <tbody className="divide-y divide-border-secondary">
               {isLoading && vendors.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-16 text-center">
+                  <td colSpan={6} className="py-16 text-center">
                     <Loader2 className="h-6 w-6 text-text-muted animate-spin mx-auto mb-3" />
                     <p className="text-sm text-text-muted">Đang tải…</p>
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-16 text-center">
+                  <td colSpan={6} className="py-16 text-center">
                     <Store className="h-10 w-10 text-border-primary mx-auto mb-3" />
                     <p className="text-sm font-medium text-text-primary">
                       Chưa có nhà cung cấp nào
@@ -420,6 +535,19 @@ export default function VendorPage() {
                     key={v.id}
                     className="group hover:bg-bg-secondary/60 transition-colors"
                   >
+                    <td className="px-4 py-3">
+                      {v.avatarUrl ? (
+                        <img
+                          src={v.avatarUrl}
+                          alt={v.fbPageName}
+                          className="w-12 h-12 rounded-full object-cover border border-border-primary"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 rounded-full bg-bg-tertiary border border-border-primary flex items-center justify-center text-text-muted text-sm font-semibold">
+                          {v.fbPageName?.charAt(0)?.toUpperCase() || "?"}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <p className="text-sm font-medium text-text-primary">
                         {v.fbPageName}
@@ -525,6 +653,58 @@ export default function VendorPage() {
             {/* Drawer body */}
             <div className="flex-1 overflow-y-auto p-5 pb-28">
               <form id="vendor-form" onSubmit={handleSave} className="space-y-5">
+                {/* Avatar upload */}
+                <div>
+                  <label className={labelCls}>Avatar</label>
+                  <div
+                    className="relative flex items-center gap-4 p-3 rounded-lg border border-dashed border-border-primary bg-bg-secondary hover:bg-bg-tertiary transition-colors cursor-pointer"
+                    onClick={() => avatarInputRef.current?.click()}
+                  >
+                    {avatarPreview ? (
+                      <div className="relative">
+                        <img
+                          src={avatarPreview}
+                          alt="Avatar preview"
+                          className="w-14 h-14 rounded-full object-cover border-2 border-border-primary"
+                        />
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); removeAvatar(); }}
+                          className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-danger text-white flex items-center justify-center hover:bg-danger/80 transition-colors"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="w-14 h-14 rounded-full bg-bg-primary border-2 border-dashed border-border-primary flex items-center justify-center text-text-muted">
+                        <ImagePlus className="h-5 w-5" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[13px] font-medium text-text-secondary">
+                        {avatarPreview ? "Thay đổi ảnh" : "Thêm avatar"}
+                      </p>
+                      <p className="text-[11px] text-text-muted mt-0.5">
+                        Nhấn để chọn file, hoặc copy ảnh rồi Ctrl+V
+                      </p>
+                    </div>
+                    {isProcessingAvatar && (
+                      <Loader2 className="h-4 w-4 animate-spin text-accent shrink-0" />
+                    )}
+                  </div>
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleAvatarFile(file);
+                      e.target.value = "";
+                    }}
+                  />
+                </div>
+
                 <div>
                   <label className={labelCls}>
                     Tên Fanpage <span className="text-danger">*</span>
