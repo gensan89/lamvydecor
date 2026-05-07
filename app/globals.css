@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  /* Core palette — inspired by Linear's neutral system */
+  /* Core palette — inspired by Linear's neutral system, UI */
   --color-bg-primary: #ffffff;
   --color-bg-secondary: #fafafa;
   --color-bg-tertiary: #f5f5f5;
@@ -45,13 +45,16 @@ body {
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
   background: #d4d4d8;
   border-radius: 999px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: #a1a1aa;
 }
@@ -61,6 +64,7 @@ body {
   outline: none;
   transition: box-shadow 0.15s ease, border-color 0.15s ease;
 }
+
 .focus-ring:focus {
   box-shadow: 0 0 0 2px var(--color-bg-primary), 0 0 0 4px var(--color-accent);
   border-color: var(--color-accent);
@@ -71,10 +75,12 @@ body {
   from {
     transform: translateX(100%);
   }
+
   to {
     transform: translateX(0);
   }
 }
+
 .animate-slide-in-right {
   animation: slideInRight 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -83,10 +89,12 @@ body {
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
 }
+
 .animate-fade-in {
   animation: fadeIn 0.2s ease;
 }
