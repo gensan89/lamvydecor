@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
   collection,
   getDocs,
@@ -27,6 +27,7 @@ import {
   Store,
   StickyNote,
 } from "lucide-react";
+import { useMobileHeader } from "../layout";
 
 /* ─── Types ──────────────────────────────── */
 interface Vendor {
@@ -45,11 +46,15 @@ export default function VendorPage() {
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
+  const mobileSearchRef = useRef<HTMLInputElement>(null);
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [currentVendorId, setCurrentVendorId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  const { setHeaderActions } = useMobileHeader();
 
   const blankForm: Omit<Vendor, "id"> = {
     fbPageName: "",
@@ -83,6 +88,37 @@ export default function VendorPage() {
   useEffect(() => {
     fetchVendors();
   }, []);
+
+  /* ─── Mobile header actions ───────────── */
+  const openDrawerNew = useCallback(() => openDrawer(), []);
+  const toggleMobileSearch = useCallback(() => {
+    setIsMobileSearchOpen((prev) => {
+      if (!prev) setTimeout(() => mobileSearchRef.current?.focus(), 100);
+      return !prev;
+    });
+  }, []);
+
+  useEffect(() => {
+    setHeaderActions(
+      <>
+        <button
+          onClick={toggleMobileSearch}
+          className="p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-bg-tertiary transition-colors"
+          title="Tìm kiếm"
+        >
+          <Search className="h-[18px] w-[18px]" />
+        </button>
+        <button
+          onClick={openDrawerNew}
+          className="p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-bg-tertiary transition-colors"
+          title="Thêm mới"
+        >
+          <Plus className="h-[18px] w-[18px]" />
+        </button>
+      </>
+    );
+    return () => setHeaderActions(null);
+  }, [setHeaderActions, openDrawerNew, toggleMobileSearch]);
 
   /* ─── Derived ──────────────────────────── */
   const allTags = useMemo(() => {
@@ -196,16 +232,11 @@ export default function VendorPage() {
   /* ─── Render ───────────────────────────── */
   return (
     <div>
-      {/* ── Header ────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-lg font-semibold text-text-primary tracking-[-0.01em]">
-            Nhà cung cấp
-          </h1>
-          <p className="text-[13px] text-text-muted mt-0.5">
-            Quản lý thông tin các đối tác cung cấp sản phẩm decor
-          </p>
-        </div>
+      {/* ── Desktop Header (hidden on mobile) ── */}
+      <div className="hidden sm:flex sm:items-center justify-between gap-4 mb-6">
+        <h1 className="text-lg font-semibold text-text-primary tracking-[-0.01em]">
+          Nhà cung cấp
+        </h1>
         <button
           onClick={() => openDrawer()}
           className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg bg-text-primary text-bg-primary text-[13px] font-medium hover:opacity-90 active:scale-[0.98] transition-all shrink-0"
@@ -215,10 +246,34 @@ export default function VendorPage() {
         </button>
       </div>
 
+      {/* ── Mobile Search Bar (expandable) ── */}
+      {isMobileSearchOpen && (
+        <div className="sm:hidden mb-3 flex items-center gap-2 animate-fade-in">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted" />
+            <input
+              ref={mobileSearchRef}
+              suppressHydrationWarning
+              type="text"
+              placeholder="Tìm kiếm…"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full h-9 pl-9 pr-3 rounded-lg border border-border-primary bg-bg-secondary text-sm text-text-primary placeholder:text-text-muted focus-ring"
+            />
+          </div>
+          <button
+            onClick={() => { setIsMobileSearchOpen(false); setSearchTerm(""); }}
+            className="p-2 rounded-lg text-text-muted hover:text-text-primary hover:bg-bg-tertiary transition-colors shrink-0"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       {/* ── Table card ────────────────────── */}
       <div className="bg-bg-primary rounded-xl border border-border-primary shadow-xs">
-        {/* Search */}
-        <div className="px-4 py-3 border-b border-border-primary">
+        {/* Desktop Search */}
+        <div className="hidden sm:block px-4 py-3 border-b border-border-primary">
           <div className="relative max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted" />
             <input

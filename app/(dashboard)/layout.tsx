@@ -1,11 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useState, createContext, useContext } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Store, Users, Settings, LogOut, Menu, X, ChevronRight } from "lucide-react";
 import { auth } from "@/src/lib/firebase";
 import { signOut } from "firebase/auth";
+
+/* ─── Mobile Header Actions Context ───────── */
+interface MobileHeaderContextType {
+  setHeaderActions: (actions: React.ReactNode) => void;
+}
+const MobileHeaderContext = createContext<MobileHeaderContextType>({
+  setHeaderActions: () => {},
+});
+export const useMobileHeader = () => useContext(MobileHeaderContext);
 
 export default function DashboardLayout({
   children,
@@ -14,12 +23,15 @@ export default function DashboardLayout({
 }) {
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [headerActions, setHeaderActions] = useState<React.ReactNode>(null);
 
   const navItems = [
     { name: "Nhà cung cấp", href: "/vendor", icon: Store },
     { name: "Khách hàng", href: "/customers", icon: Users },
     { name: "Cài đặt", href: "/settings", icon: Settings },
   ];
+
+  const currentPageTitle = navItems.find((item) => pathname.startsWith(item.href))?.name ?? "Trang chủ";
 
   const handleSignOut = async () => {
     try {
@@ -105,27 +117,27 @@ export default function DashboardLayout({
       {/* ── Main ─────────────────────────────── */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Mobile header */}
-        <header className="lg:hidden h-14 bg-bg-primary border-b border-border-primary flex items-center justify-between px-4 shrink-0 sticky top-0 z-30">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-accent flex items-center justify-center text-white text-sm font-bold">
-              L
-            </div>
-            <span className="font-semibold text-[15px] text-text-primary">
-              Lam Vy Decor
-            </span>
-          </div>
+        <header className="lg:hidden h-12 bg-bg-primary border-b border-border-primary flex items-center px-3 shrink-0 sticky top-0 z-30">
           <button
             onClick={() => setIsMobileMenuOpen(true)}
-            className="p-2 -mr-2 text-text-secondary hover:text-text-primary rounded-lg"
+            className="p-1.5 -ml-1 text-text-secondary hover:text-text-primary rounded-lg shrink-0"
           >
             <Menu className="h-5 w-5" />
           </button>
+          <h1 className="text-[15px] font-semibold text-text-primary ml-2 truncate">
+            {currentPageTitle}
+          </h1>
+          <div className="ml-auto flex items-center gap-0.5 shrink-0">
+            {headerActions}
+          </div>
         </header>
 
         {/* Page content */}
         <main className="flex-1 overflow-auto">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
-            {children}
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
+            <MobileHeaderContext.Provider value={{ setHeaderActions }}>
+              {children}
+            </MobileHeaderContext.Provider>
           </div>
         </main>
       </div>
