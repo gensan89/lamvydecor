@@ -91,7 +91,7 @@ export default function DashboardLayout({
         </nav>
 
         {/* Footer */}
-        <div className="p-3 border-t border-border-sidebar">
+        <div className="p-3 border-t border-border-sidebar" style={{ paddingBottom: `max(12px, env(safe-area-inset-bottom))` }}>
           <button
             onClick={handleSignOut}
             className="flex items-center gap-2.5 w-full h-9 px-2.5 rounded-lg text-[13.5px] font-medium text-text-sidebar hover:bg-bg-sidebar-hover hover:text-red-400 transition-colors"
